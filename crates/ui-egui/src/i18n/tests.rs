@@ -67,7 +67,7 @@ fn the_language_setting_is_auto_or_an_offered_code() {
     assert_eq!(UiState { language: "EN".into(), ..Default::default() }.sanitized().language, "en");
     // A code this build doesn't offer (German saved by a release, read by a build without the
     // catalogs) is kept, and the interface follows the system meanwhile.
-    for kept in ["it", "PT-br", "zh_Hans"] {
+    for kept in ["nl", "PT-br", "zh_Hans"] {
         let ui = UiState { language: kept.into(), ..Default::default() }.sanitized();
         assert_eq!(ui.language, kept.to_ascii_lowercase());
         assert_eq!(Lang::from_pref(&ui.language), Lang::EN);
@@ -121,9 +121,9 @@ fn app_language_reports_and_changes_the_setting() {
     let v = app.run("app.language", json!({})).unwrap();
     assert_eq!((v["language"].as_str(), v["current"].as_str()), (Some(AUTO), Some("en")));
     let codes: Vec<&str> = v["available"].as_array().unwrap().iter().filter_map(|l| l["code"].as_str()).collect();
-    // French and Spanish are offered when their catalogs are embedded (a build with `CRAFT_I18N_DIR`).
+    // French, Spanish and Italian are offered when their catalogs are embedded (a build with `CRAFT_I18N_DIR`).
     let mut expected = vec!["en", "de"];
-    for code in ["fr", "es"] {
+    for code in ["fr", "es", "it"] {
         if CRAFT_I18N.iter().any(|(embedded, ..)| *embedded == code) {
             expected.push(code);
         }
@@ -287,6 +287,22 @@ fn an_embedded_spanish_catalog_is_offered_and_used() {
     }
     for tag in ["es-ES", "es-MX", "es-419", "es_AR.UTF-8"] {
         assert_eq!(lang_from_tag(tag), Some(spanish), "{tag}");
+    }
+}
+
+/// Older craft-i18n revisions have no Italian catalog. Offer Italian only once it is embedded.
+#[test]
+fn italian_follows_the_embedded_catalog() {
+    if !CRAFT_I18N.iter().any(|(code, ..)| *code == "it") {
+        assert!(lang_from_tag("it-IT").is_none());
+        return;
+    }
+    let italian = Lang::from_code("it").expect("Italian is offered when embedded");
+    for tag in ["it-IT", "it-CH", "it_IT.UTF-8"] {
+        assert_eq!(lang_from_tag(tag), Some(italian), "{tag}");
+    }
+    for key in ["Insert", "New\nSlide", "Click to add title"] {
+        assert_ne!(tr(italian, key), key, "{key:?} is not translated");
     }
 }
 
